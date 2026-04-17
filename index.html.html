@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>응모자 관리 시스템（ATS）</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Malgun Gothic','Yu Gothic','Meiryo',sans-serif;font-size:14px;color:#1a1a1a;background:#f5f5f2;min-height:100vh}
+.header{background:#185FA5;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:12px}
+.header h1{font-size:16px;font-weight:500}
+.header span{font-size:12px;opacity:0.75;margin-left:auto}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #e0e0e0;padding:0 16px}
+.tab{padding:12px 24px;font-size:13px;font-weight:500;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;color:#888;font-family:inherit;background:none;border-top:none;border-left:none;border-right:none}
+.tab.active{color:#185FA5;border-bottom-color:#185FA5}
+.tab:hover:not(.active){color:#444;background:#f8f8f8}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.container{padding:16px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.stat{background:#fff;border-radius:8px;border:0.5px solid #e0e0e0;padding:12px;text-align:center}
+.stat-label{font-size:11px;color:#888;margin-bottom:4px}
+.stat-num{font-size:20px;font-weight:500}
+.save-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;color:#666;background:#fff;border:0.5px solid #e0e0e0;border-radius:8px;padding:8px 12px;flex-wrap:wrap}
+.save-dot{width:8px;height:8px;border-radius:50%;background:#3B6D11;flex-shrink:0}
+.save-dot.unsaved{background:#BA7517}
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.toolbar input[type=text]{flex:1;min-width:140px;height:34px;padding:0 10px;border:0.5px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit}
+.toolbar select{height:34px;padding:0 8px;border:0.5px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;background:#fff}
+.btn{height:34px;padding:0 12px;border:0.5px solid #ccc;border-radius:6px;background:#fff;color:#1a1a1a;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.btn:hover{background:#f0f0f0}
+.btn-primary{background:#185FA5;color:#fff;border-color:#185FA5}
+.btn-primary:hover{background:#0C447C}
+.btn-danger{color:#A32D2D;border-color:#e0e0e0}
+.btn-danger:hover{background:#FCEBEB}
+.btn-green{background:#3B6D11;color:#fff;border-color:#3B6D11}
+.btn-green:hover{background:#27500A}
+.tbl-wrap{overflow-x:auto;border:0.5px solid #e0e0e0;border-radius:10px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:12px;table-layout:auto}
+th{background:#f8f8f6;padding:8px;text-align:left;font-weight:500;font-size:11px;color:#666;border-bottom:0.5px solid #e0e0e0;white-space:nowrap}
+td{padding:7px 8px;border-bottom:0.5px solid #f0f0f0;vertical-align:middle;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafa}
+.s0{background:#FEF3C7;color:#92400E}
+.s1{background:#F0F0EE;color:#555}
+.status-sel{border:none;cursor:pointer;font-size:11px;font-weight:500;padding:2px 6px;border-radius:20px;font-family:inherit}
+.src-badge{display:inline-block;padding:2px 6px;border-radius:20px;font-size:11px;background:#f0f0f0;color:#555}
+.pass-yes{color:#27500A;font-weight:500}
+.pass-no{color:#791F1F;font-weight:500}
+.actions{display:flex;gap:3px}
+.icon-btn{width:26px;height:26px;border:0.5px solid #e0e0e0;border-radius:5px;background:#fff;cursor:pointer;font-size:12px}
+.icon-btn:hover{background:#f0f0f0}
+.empty{text-align:center;padding:2rem;color:#999;font-size:13px}
+.report-section{background:#fff;border-radius:10px;border:0.5px solid #e0e0e0;padding:20px;margin-bottom:16px}
+.report-section h2{font-size:14px;font-weight:500;color:#185FA5;margin-bottom:14px;padding-bottom:8px;border-bottom:0.5px solid #e0e0e0}
+.report-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.report-tbl th{background:#f0f5fb;padding:8px 10px;text-align:center;font-weight:500;font-size:11px;color:#555;border:0.5px solid #e0e0e0;white-space:nowrap}
+.report-tbl td{padding:7px 10px;text-align:center;border:0.5px solid #f0f0f0;font-size:12px}
+.report-tbl .total-row td{background:#E8F0F8;font-weight:500;border-top:1px solid #c0d0e0}
+.cost-input{width:90px;padding:3px 6px;border:0.5px solid #ccc;border-radius:4px;font-size:12px;font-family:inherit;text-align:right}
+.report-tbl tr:hover:not(.total-row) td{background:#fafafa}
+.chart-wrap{position:relative;height:340px;margin-top:20px}
+.filter-bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.filter-bar label{font-size:12px;color:#666}
+.filter-bar select{height:30px;padding:0 8px;border:0.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;background:#fff}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:flex-start;justify-content:center;padding-top:40px;overflow-y:auto}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:12px;border:0.5px solid #e0e0e0;padding:1.5rem;width:560px;max-width:95vw;margin-bottom:40px}
+.modal h3{font-size:15px;font-weight:500;margin-bottom:1rem;color:#1a1a1a}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-row{margin-bottom:0}
+.form-row.full{grid-column:1/-1}
+.form-row label{display:block;font-size:11px;color:#666;margin-bottom:3px}
+.form-row input,.form-row select,.form-row textarea{width:100%;padding:6px 9px;border:0.5px solid #ccc;border-radius:6px;font-size:13px;font-family:inherit;color:#1a1a1a}
+.form-row textarea{height:60px;resize:vertical}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:1rem}
+.import-area{border:1.5px dashed #ccc;border-radius:8px;padding:20px;text-align:center;margin-bottom:12px;color:#888;font-size:13px;cursor:pointer}
+.import-area:hover{border-color:#185FA5;color:#185FA5;background:#f0f6ff}
+.detail-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:150;align-items:center;justify-content:center}
+.detail-modal.open{display:flex}
+.detail-box{background:#fff;border-radius:12px;padding:1.5rem;width:500px;max-width:95vw;max-height:85vh;overflow-y:auto}
+.detail-box h3{font-size:15px;font-weight:500;margin-bottom:1rem;border-bottom:0.5px solid #e0e0e0;padding-bottom:8px}
+.detail-row{display:flex;gap:8px;padding:6px 0;border-bottom:0.5px solid #f5f5f5;font-size:13px}
+.detail-label{color:#888;min-width:130px;flex-shrink:0;font-size:12px}
+.detail-val{color:#1a1a1a;word-break:break-all}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#185FA5;color:#fff;padding:9px 20px;border-radius:8px;font-size:13px;z-index:200;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>응모자 관리 시스템（ATS）</h1>
+  <span id="headerDate"></span>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('kyujinbox')">📋 구인박스</button>
+  <button class="tab" onclick="switchTab('indeed')">🔍 Indeed</button>
+  <button class="tab" onclick="switchTab('report')">📊 월별 결과</button>
+</div>
+
+<!-- ===== 구인박스 탭 ===== -->
+<div id="tab-kyujinbox" class="tab-content active">
+<div class="container">
+  <div class="stats" id="stats-kyujinbox"></div>
+  <div class="save-bar">
+    <div class="save-dot" id="saveDot"></div>
+    <span id="saveLabel">읽어오는 중...</span>
+    <div style="flex:1"></div>
+    <button class="btn btn-green" onclick="openImport('kyujinbox')">📂 CSV 가져오기</button>
+    <button class="btn" onclick="manualSave()">💾 지금 저장</button>
+    <button class="btn" onclick="exportCSV('kyujinbox')">📥 Excel 출력</button>
+    <button class="btn btn-danger" onclick="clearAll('kyujinbox')">🗑 전체 삭제</button>
+  </div>
+  <div class="toolbar">
+    <input type="text" id="search-kyujinbox" placeholder="이름·구인 타이틀로 검색...">
+    <select id="filterStatus-kyujinbox">
+      <option value="">모든 진행 사항</option>
+      <option value="아테나 응모 완료">아테나 응모 완료</option>
+      <option value="메일 전송 완료">메일 전송 완료</option>
+    </select>
+    <button class="btn btn-primary" onclick="openAdd('kyujinbox')">＋ 응모자 추가</button>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr>
+      <th>성함</th><th>후리가나</th><th>성별</th><th>생년월일</th><th>현재의 직업</th>
+      <th>전화번호</th><th>메일 주소</th><th>응모 일자</th><th>구인 타이틀</th>
+      <th>진행 사항</th><th>합격 여부</th><th>아테나 응모 날짜</th><th>면접 날짜</th><th>경력사항</th><th>조작</th>
+    </tr></thead>
+    <tbody id="tbody-kyujinbox"></tbody>
+  </table></div>
+  <p id="empty-kyujinbox" class="empty" style="display:none">해당하는 응모자가 없습니다</p>
+</div>
+</div>
+
+<!-- ===== Indeed 탭 ===== -->
+<div id="tab-indeed" class="tab-content">
+<div class="container">
+  <div class="stats" id="stats-indeed"></div>
+  <div class="save-bar" style="background:transparent;border:none;padding:0 0 10px">
+    <div style="flex:1"></div>
+    <button class="btn btn-green" onclick="openImport('indeed')">📂 CSV 가져오기</button>
+    <button class="btn" onclick="exportCSV('indeed')">📥 Excel 출력</button>
+    <button class="btn btn-danger" onclick="clearAll('indeed')">🗑 전체 삭제</button>
+  </div>
+  <div class="toolbar">
+    <input type="text" id="search-indeed" placeholder="이름·구인 타이틀로 검색...">
+    <select id="filterStatus-indeed">
+      <option value="">모든 진행 사항</option>
+      <option value="아테나 응모 완료">아테나 응모 완료</option>
+      <option value="메일 전송 완료">메일 전송 완료</option>
+    </select>
+    <button class="btn btn-primary" onclick="openAdd('indeed')">＋ 응모자 추가</button>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr>
+      <th>성함</th><th>후리가나</th><th>성별</th><th>생년월일</th><th>현재의 직업</th>
+      <th>전화번호</th><th>메일 주소</th><th>응모 일자</th><th>구인 타이틀</th>
+      <th>진행 사항</th><th>합격 여부</th><th>아테나 응모 날짜</th><th>면접 날짜</th><th>경력사항</th><th>조작</th>
+    </tr></thead>
+    <tbody id="tbody-indeed"></tbody>
+  </table></div>
+  <p id="empty-indeed" class="empty" style="display:none">해당하는 응모자가 없습니다</p>
+</div>
+</div>
+
+<!-- ===== 월별 결과 탭 ===== -->
+<div id="tab-report" class="tab-content">
+<div class="container">
+  <div class="report-section">
+    <h2>월별 채용 실적 집계</h2>
+    <div class="filter-bar">
+      <label>연도：</label>
+      <select id="reportYear" onchange="renderReport()"></select>
+      <label>매체：</label>
+      <select id="reportSrc" onchange="renderReport()">
+        <option value="all">전체</option>
+        <option value="kyujinbox">구인박스</option>
+        <option value="indeed">Indeed</option>
+      </select>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="report-tbl" id="reportTable"></table>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="reportChart"></canvas>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- 추가/편집 모달 -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <h3 id="modalTitle">응모자 추가</h3>
+    <div class="form-grid">
+      <div class="form-row"><label>성함 *</label><input id="fName" placeholder="예：홍길동"></div>
+      <div class="form-row"><label>후리가나</label><input id="fFuri"></div>
+      <div class="form-row"><label>성별</label>
+        <select id="fGender"><option value="">-</option><option>남성</option><option>여성</option><option>기타</option></select>
+      </div>
+      <div class="form-row"><label>생년월일</label><input id="fBirth" type="date"></div>
+      <div class="form-row"><label>현재의 직업</label><input id="fJob"></div>
+      <div class="form-row"><label>전화번호</label><input id="fTel"></div>
+      <div class="form-row full"><label>메일 주소</label><input id="fMail"></div>
+      <div class="form-row"><label>응모 일자</label><input id="fApplyDate" type="date"></div>
+      <div class="form-row"><label>아테나 응모 날짜</label><input id="fAtenaDate" type="date"></div>
+      <div class="form-row"><label>면접 날짜</label><input id="fInterviewDate" type="date"></div>
+      <div class="form-row full"><label>구인 타이틀</label><input id="fTitle"></div>
+      <div class="form-row"><label>진행 사항</label>
+        <select id="fStatus"><option>아테나 응모 완료</option><option>메일 전송 완료</option></select>
+      </div>
+      <div class="form-row"><label>합격 여부</label>
+        <select id="fPass"><option value="">-</option><option value="합격">합격</option><option value="불합격">불합격</option><option value="보류">보류</option></select>
+      </div>
+      <div class="form-row full"><label>경력사항</label><textarea id="fCareer"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" onclick="saveApplicant()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 상세보기 모달 -->
+<div class="detail-modal" id="detailModal">
+  <div class="detail-box">
+    <h3 id="detailName"></h3>
+    <div id="detailContent"></div>
+    <div style="text-align:right;margin-top:1rem"><button class="btn" onclick="closeDetail()">닫기</button></div>
+  </div>
+</div>
+
+<!-- CSV 가져오기 모달 -->
+<div class="modal-bg" id="importModal">
+  <div class="modal">
+    <h3>CSV 가져오기</h3>
+    <p style="font-size:12px;color:#666;margin-bottom:12px">
+      스프레드시트를 CSV로 저장한 후 아래에서 불러오세요.<br>
+      열 순서：성함 / 후리가나 / 성별 / 생년월일 / 현재의 직업 / 전화번호 / 메일 주소 / 응모 일자 / 구인 타이틀 / 진행 사항 / 합격 여부 / 아테나 응모 날짜 / 면접 날짜 / 경력사항 / 비용
+    </p>
+    <div class="import-area" id="importArea" onclick="document.getElementById('csvFile').click()">
+      📂 클릭하여 CSV 파일 선택<br><span style="font-size:11px">또는 여기로 파일을 드래그&드롭</span>
+    </div>
+    <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="handleCSV(this)">
+    <div id="importPreview" style="font-size:12px;color:#444;margin-bottom:10px;display:none"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeImport()">취소</button>
+      <button class="btn btn-primary" id="importConfirmBtn" style="display:none" onclick="confirmImport()">가져오기 실행</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY='ats_v4_tabs';
+const STATUSES=['아테나 응모 완료','메일 전송 완료'];
+const S_CLASS=['s0','s1'];
+let data={kyujinbox:[],indeed:[]};
+let monthlyCosts={};
+let nextId={kyujinbox:1,indeed:1};
+let editId=null,editKey=null,autoSaveTimer=null,pendingImport=[],importKey=null;
+let reportChartInst=null;
+
+document.getElementById('headerDate').textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+  if(tab==='report') renderReport();
+}
+
+function loadData(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const p=JSON.parse(raw);
+      data=p.data||{kyujinbox:[],indeed:[]};
+      monthlyCosts=p.monthlyCosts||{};
+      nextId=p.nextId||{kyujinbox:1,indeed:1};
+      setSaved(true,p.savedAt);
+      showToast('불러왔습니다（구인박스：'+data.kyujinbox.length+'건 / Indeed：'+data.indeed.length+'건）');
+    } else { persistData(); setSaved(true); }
+  } catch(e){ data={kyujinbox:[],indeed:[]}; monthlyCosts={}; setSaved(false); }
+}
+function persistData(){
+  try{
+    const savedAt=new Date().toISOString();
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({data,monthlyCosts,nextId,savedAt}));
+    setSaved(true,savedAt);
+  } catch(e){ showToast('저장 실패'); }
+}
+function scheduleAutoSave(){
+  setSaved(false); clearTimeout(autoSaveTimer);
+  autoSaveTimer=setTimeout(()=>{persistData();showToast('자동 저장했습니다');},1500);
+}
+function setSaved(saved,savedAt){
+  const dot=document.getElementById('saveDot'),label=document.getElementById('saveLabel');
+  if(saved){
+    dot.className='save-dot';
+    label.textContent=savedAt?'최종 저장：'+new Date(savedAt).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'저장 완료';
+  } else { dot.className='save-dot unsaved'; label.textContent='저장되지 않은 변경사항...'; }
+}
+function manualSave(){persistData();showToast('저장했습니다');}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+function sClass(s){return S_CLASS[STATUSES.indexOf(s)]||'s0';}
+
+function clearAll(key){
+  const label=key==='kyujinbox'?'구인박스':'Indeed';
+  if(!confirm('【'+label+'】의 모든 데이터를 삭제합니다. 계속하시겠습니까？')) return;
+  data[key]=[];nextId[key]=1;persistData();renderStats(key);renderTable(key);
+  showToast(label+' 전체 데이터를 삭제했습니다');
+}
+
+function renderStats(key){
+  const d=data[key];
+  const total=d.length,atena=d.filter(x=>x.status==='아테나 응모 완료').length;
+  const mail=d.filter(x=>x.status==='메일 전송 완료').length;
+  const hired=d.filter(x=>x.pass==='합격').length;
+  const allCosts=Object.values(monthlyCosts).reduce((s,src)=>s+Object.values(src||{}).reduce((a,b)=>a+(parseFloat(b)||0),0),0);
+  document.getElementById('stats-'+key).innerHTML=`
+    <div class="stat"><div class="stat-label">총 응모수</div><div class="stat-num">${total}</div></div>
+    <div class="stat"><div class="stat-label">아테나 응모 완료</div><div class="stat-num">${atena}</div></div>
+    <div class="stat"><div class="stat-label">메일 전송 완료</div><div class="stat-num">${mail}</div></div>
+    <div class="stat"><div class="stat-label">합격수</div><div class="stat-num" style="color:#27500A">${hired}</div></div>
+    <div class="stat"><div class="stat-label">총 비용（월별입력）</div><div class="stat-num" style="font-size:16px">¥${allCosts.toLocaleString()}</div></div>`;
+}
+
+function renderTable(key){
+  const q=document.getElementById('search-'+key).value.toLowerCase();
+  const fs=document.getElementById('filterStatus-'+key).value;
+  const rows=data[key].filter(d=>{
+    if(q&&!d.name.toLowerCase().includes(q)&&!(d.jobTitle||'').toLowerCase().includes(q)) return false;
+    if(fs&&d.status!==fs) return false;
+    return true;
+  });
+  const clip=(s,n=12)=>s&&s.length>n?s.slice(0,n)+'…':s||'-';
+  document.getElementById('tbody-'+key).innerHTML=rows.map(d=>`
+    <tr>
+      <td style="font-weight:500;cursor:pointer;color:#185FA5" onclick="openDetail('${key}',${d.id})">${d.name||'-'}</td>
+      <td>${clip(d.furi)}</td><td>${d.gender||'-'}</td><td>${d.birth||'-'}</td>
+      <td>${clip(d.currentJob)}</td><td>${d.tel||'-'}</td>
+      <td title="${d.mail||''}">${clip(d.mail,16)}</td><td>${d.applyDate||'-'}</td>
+      <td title="${d.jobTitle||''}">${clip(d.jobTitle,14)}</td>
+      <td><select class="status-sel ${sClass(d.status)}" onchange="changeStatus('${key}',${d.id},this.value)">
+        ${STATUSES.map(s=>`<option value="${s}" ${s===d.status?'selected':''}>${s}</option>`).join('')}
+      </select></td>
+      <td class="${d.pass==='합격'?'pass-yes':d.pass==='불합격'?'pass-no':''}">${d.pass||'-'}</td>
+      <td>${d.atenaDate||'-'}</td><td>${d.interviewDate||'-'}</td>
+      <td title="${d.career||''}">${clip(d.career,12)}</td>
+      <td><div class="actions">
+        <button class="icon-btn" onclick="openEdit('${key}',${d.id})">✏️</button>
+        <button class="icon-btn" onclick="deleteRow('${key}',${d.id})">🗑</button>
+      </div></td>
+    </tr>`).join('');
+  document.getElementById('empty-'+key).style.display=rows.length?'none':'block';
+}
+
+function changeStatus(key,id,val){const d=data[key].find(x=>x.id===id);if(d){d.status=val;renderStats(key);renderTable(key);scheduleAutoSave();}}
+function deleteRow(key,id){if(!confirm('이 응모자를 삭제하시겠습니까？'))return;data[key]=data[key].filter(x=>x.id!==id);renderStats(key);renderTable(key);scheduleAutoSave();}
+
+function openDetail(key,id){
+  const d=data[key].find(x=>x.id===id);if(!d)return;
+  document.getElementById('detailName').textContent=d.name;
+  const fields=[['후리가나',d.furi],['성별',d.gender],['생년월일',d.birth],['현재의 직업',d.currentJob],
+    ['전화번호',d.tel],['메일 주소',d.mail],['응모 일자',d.applyDate],['구인 타이틀',d.jobTitle],
+    ['진행 사항',d.status],['합격 여부',d.pass],['아테나 응모 날짜',d.atenaDate],
+    ['면접 날짜',d.interviewDate],['경력사항',d.career]];
+  document.getElementById('detailContent').innerHTML=fields.map(([k,v])=>`
+    <div class="detail-row"><span class="detail-label">${k}</span><span class="detail-val">${v||'-'}</span></div>`).join('');
+  document.getElementById('detailModal').classList.add('open');
+}
+function closeDetail(){document.getElementById('detailModal').classList.remove('open');}
+
+function openAdd(key){
+  editId=null;editKey=key;
+  const label=key==='kyujinbox'?'구인박스':'Indeed';
+  document.getElementById('modalTitle').textContent='응모자 추가（'+label+'）';
+  ['fName','fFuri','fTel','fMail','fTitle','fCareer'].forEach(id=>document.getElementById(id).value='');
+  ['fBirth','fApplyDate','fAtenaDate','fInterviewDate'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fGender').value='';document.getElementById('fJob').value='';
+  document.getElementById('fStatus').value='메일 전송 완료';
+  document.getElementById('fPass').value='';
+  document.getElementById('modal').classList.add('open');
+}
+function openEdit(key,id){
+  const d=data[key].find(x=>x.id===id);if(!d)return;
+  editId=id;editKey=key;
+  document.getElementById('modalTitle').textContent='응모자 편집';
+  document.getElementById('fName').value=d.name||'';document.getElementById('fFuri').value=d.furi||'';
+  document.getElementById('fGender').value=d.gender||'';document.getElementById('fBirth').value=d.birth||'';
+  document.getElementById('fJob').value=d.currentJob||'';document.getElementById('fTel').value=d.tel||'';
+  document.getElementById('fMail').value=d.mail||'';document.getElementById('fApplyDate').value=d.applyDate||'';
+  document.getElementById('fAtenaDate').value=d.atenaDate||'';document.getElementById('fInterviewDate').value=d.interviewDate||'';
+  document.getElementById('fTitle').value=d.jobTitle||'';document.getElementById('fStatus').value=d.status||'메일 전송 완료';
+  document.getElementById('fPass').value=d.pass||'';
+  document.getElementById('fCareer').value=d.career||'';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function saveApplicant(){
+  const name=document.getElementById('fName').value.trim();
+  if(!name){alert('성함을 입력해 주세요');return;}
+  const obj={id:editId||nextId[editKey]++,name,furi:document.getElementById('fFuri').value.trim(),
+    gender:document.getElementById('fGender').value,birth:document.getElementById('fBirth').value,
+    currentJob:document.getElementById('fJob').value.trim(),tel:document.getElementById('fTel').value.trim(),
+    mail:document.getElementById('fMail').value.trim(),applyDate:document.getElementById('fApplyDate').value,
+    atenaDate:document.getElementById('fAtenaDate').value,interviewDate:document.getElementById('fInterviewDate').value,
+    jobTitle:document.getElementById('fTitle').value.trim(),status:document.getElementById('fStatus').value,
+    pass:document.getElementById('fPass').value,
+    career:document.getElementById('fCareer').value.trim()};
+  if(editId){data[editKey]=data[editKey].map(x=>x.id===editId?obj:x);}
+  else{data[editKey].push(obj);}
+  closeModal();renderStats(editKey);renderTable(editKey);scheduleAutoSave();
+}
+
+function openImport(key){
+  importKey=key;
+  document.getElementById('importPreview').style.display='none';
+  document.getElementById('importConfirmBtn').style.display='none';
+  document.getElementById('csvFile').value='';pendingImport=[];
+  document.getElementById('importModal').classList.add('open');
+}
+function closeImport(){document.getElementById('importModal').classList.remove('open');}
+const importArea=document.getElementById('importArea');
+importArea.addEventListener('dragover',e=>{e.preventDefault();importArea.style.borderColor='#185FA5';});
+importArea.addEventListener('dragleave',()=>{importArea.style.borderColor='#ccc';});
+importArea.addEventListener('drop',e=>{e.preventDefault();importArea.style.borderColor='#ccc';const f=e.dataTransfer.files[0];if(f)parseCSVFile(f);});
+function handleCSV(input){if(input.files[0])parseCSVFile(input.files[0]);}
+function parseCSVFile(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    let text=e.target.result;
+    if(text.includes('\uFFFD')||/[\x80-\x9F]/.test(text)){
+      const r2=new FileReader();r2.onload=e2=>{parseCSVText(e2.target.result);};r2.readAsText(file,'Shift-JIS');return;
+    }
+    parseCSVText(text);
+  };
+  reader.readAsText(file,'UTF-8');
+}
+function parseCSVText(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2){showToast('데이터가 없습니다');return;}
+  const isHeader=/성함|이름|name/i.test(lines[0]);
+  const dataLines=isHeader?lines.slice(1):lines;
+  const base=nextId[importKey];
+  pendingImport=dataLines.map((line,i)=>{
+    const c=parseCSVLine(line);
+    return {id:base+i,name:c[0]||'',furi:c[1]||'',gender:c[2]||'',birth:c[3]||'',
+      currentJob:c[4]||'',tel:c[5]||'',mail:c[6]||'',applyDate:c[7]||'',
+      jobTitle:c[8]||'',status:c[9]||'메일 전송 완료',pass:c[10]||'',
+      atenaDate:c[11]||'',interviewDate:c[12]||'',career:c[13]||'',cost:c[14]||''};
+  }).filter(r=>r.name);
+  const prev=document.getElementById('importPreview');
+  prev.style.display='block';
+  prev.innerHTML='✅ '+pendingImport.length+'건을 인식했습니다. 가져오기를 실행하면 기존 데이터에 추가됩니다.';
+  document.getElementById('importConfirmBtn').style.display='inline-block';
+}
+function parseCSVLine(line){
+  const result=[];let cur='';let inQ=false;
+  for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){inQ=!inQ;}else if(c===','&&!inQ){result.push(cur.trim());cur='';}else cur+=c;}
+  result.push(cur.trim());return result;
+}
+function confirmImport(){
+  if(!pendingImport.length)return;
+  data[importKey]=[...data[importKey],...pendingImport];
+  nextId[importKey]+=pendingImport.length;
+  closeImport();persistData();renderStats(importKey);renderTable(importKey);
+  showToast(pendingImport.length+'건을 가져왔습니다');pendingImport=[];
+}
+
+function exportCSV(key){
+  const label=key==='kyujinbox'?'구인박스':'Indeed';
+  const header=['성함','후리가나','성별','생년월일','현재의 직업','전화번호','메일 주소','응모 일자','구인 타이틀','진행 사항','합격 여부','아테나 응모 날짜','면접 날짜','경력사항'];
+  const rows=data[key].map(d=>[d.name,d.furi,d.gender,d.birth,d.currentJob,d.tel,d.mail,d.applyDate,d.jobTitle,d.status,d.pass,d.atenaDate,d.interviewDate,d.career]);
+  const bom='\uFEFF';
+  const csv=bom+[header,...rows].map(r=>r.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=label+'_응모자관리_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+}
+
+// ── REPORT ──
+function getYears(){
+  const all=[...data.kyujinbox,...data.indeed];
+  const years=new Set(all.map(d=>(d.applyDate||'').slice(0,4)).filter(y=>y&&y.length===4));
+  if(!years.size)years.add(String(new Date().getFullYear()));
+  return [...years].sort().reverse();
+}
+
+function getCostKey(year,month,src){return year+'-'+String(month).padStart(2,'0')+'-'+src;}
+function saveCost(year,month,src,val){
+  const key=getCostKey(year,month,src);
+  if(!monthlyCosts[key]&&val)monthlyCosts[key]=val;
+  else if(val)monthlyCosts[key]=val;
+  else delete monthlyCosts[key];
+  scheduleAutoSave();
+  renderReport();
+}
+
+function renderReport(){
+  const yearSel=document.getElementById('reportYear');
+  const years=getYears();
+  const curYear=yearSel.value||years[0];
+  if(!yearSel.value||!years.includes(yearSel.value)){
+    yearSel.innerHTML=years.map(y=>`<option value="${y}" ${y===curYear?'selected':''}>${y}년</option>`).join('');
+  }
+  const srcFilter=document.getElementById('reportSrc').value;
+  let pool=[];
+  if(srcFilter==='all'||srcFilter==='kyujinbox')pool=[...pool,...data.kyujinbox];
+  if(srcFilter==='all'||srcFilter==='indeed')pool=[...pool,...data.indeed];
+
+  const months=Array.from({length:12},(_,i)=>i+1);
+  const rows=months.map(m=>{
+    const mm=String(m).padStart(2,'0');
+    const mo=pool.filter(d=>(d.applyDate||'').startsWith(curYear+'-'+mm));
+    const applicants=mo.length;
+    const atena=mo.filter(d=>d.status==='아테나 응모 완료').length;
+    const hired=mo.filter(d=>d.pass==='합격').length;
+    let cost=0;
+    if(srcFilter==='all'){
+      cost=(parseFloat(monthlyCosts[getCostKey(curYear,m,'kyujinbox')])||0)+(parseFloat(monthlyCosts[getCostKey(curYear,m,'indeed')])||0);
+    } else {
+      cost=parseFloat(monthlyCosts[getCostKey(curYear,m,srcFilter)])||0;
+    }
+    return {m,applicants,atena,
+      atenaRate:applicants?Math.round(atena/applicants*100):null,
+      hired,hiredRate:applicants?Math.round(hired/applicants*100):null,
+      cost,costPerHire:hired&&cost?Math.round(cost/hired):null};
+  });
+
+  const tA=rows.reduce((s,r)=>s+r.applicants,0);
+  const tAt=rows.reduce((s,r)=>s+r.atena,0);
+  const tH=rows.reduce((s,r)=>s+r.hired,0);
+  const tC=rows.reduce((s,r)=>s+r.cost,0);
+
+  const srcKey2=srcFilter==='all'?'all':srcFilter;
+
+  document.getElementById('reportTable').innerHTML=`
+    <thead><tr>
+      <th>월</th><th>지원자수</th><th>아테나 응모</th><th>아테나 응모율</th>
+      <th>합격</th><th>합격율</th><th>비용（직접입력）</th><th>1명당 채용비용</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map(r=>{
+        const costKbKey=getCostKey(curYear,r.m,'kyujinbox');
+        const costInKey=getCostKey(curYear,r.m,'indeed');
+        let inputHtml='';
+        if(srcFilter==='all'){
+          inputHtml=`
+            <div style="display:flex;flex-direction:column;gap:3px;align-items:center">
+              <div style="font-size:10px;color:#888;display:flex;gap:4px;align-items:center">
+                구인박스：<input class="cost-input" style="width:70px" type="number" placeholder="0"
+                  value="${monthlyCosts[costKbKey]||''}"
+                  onchange="saveCost('${curYear}',${r.m},'kyujinbox',this.value)">
+              </div>
+              <div style="font-size:10px;color:#888;display:flex;gap:4px;align-items:center">
+                Indeed：<input class="cost-input" style="width:70px" type="number" placeholder="0"
+                  value="${monthlyCosts[costInKey]||''}"
+                  onchange="saveCost('${curYear}',${r.m},'indeed',this.value)">
+              </div>
+            </div>`;
+        } else {
+          inputHtml=`<input class="cost-input" type="number" placeholder="0"
+            value="${monthlyCosts[getCostKey(curYear,r.m,srcFilter)]||''}"
+            onchange="saveCost('${curYear}',${r.m},'${srcFilter}',this.value)">`;
+        }
+        return `<tr>
+          <td>${r.m}월</td>
+          <td>${r.applicants||'-'}</td>
+          <td>${r.atena||'-'}</td>
+          <td>${r.atenaRate!==null?r.atenaRate+'%':'-'}</td>
+          <td>${r.hired||'-'}</td>
+          <td>${r.hiredRate!==null?r.hiredRate+'%':'-'}</td>
+          <td>${inputHtml}</td>
+          <td>${r.costPerHire?'¥'+r.costPerHire.toLocaleString():'-'}</td>
+        </tr>`;
+      }).join('')}
+      <tr class="total-row">
+        <td>합계</td><td>${tA}명</td><td>${tAt}명</td>
+        <td>${tA?Math.round(tAt/tA*100)+'%':'-'}</td>
+        <td>${tH}명</td><td>${tA?Math.round(tH/tA*100)+'%':'-'}</td>
+        <td>¥${tC.toLocaleString()}</td>
+        <td>${tH&&tC?'¥'+Math.round(tC/tH).toLocaleString():'-'}</td>
+      </tr>
+    </tbody>`;
+
+  if(reportChartInst){reportChartInst.destroy();reportChartInst=null;}
+  const ctx=document.getElementById('reportChart').getContext('2d');
+  reportChartInst=new Chart(ctx,{
+    data:{
+      labels:months.map(m=>m+'월'),
+      datasets:[
+        {type:'bar',label:'비용（¥）',data:rows.map(r=>r.cost),backgroundColor:'rgba(100,130,180,0.45)',borderColor:'rgba(100,130,180,0.8)',borderWidth:1,yAxisID:'yRight',order:2},
+        {type:'line',label:'지원자수',data:rows.map(r=>r.applicants),borderColor:'#7B61FF',backgroundColor:'transparent',pointRadius:4,tension:0.3,yAxisID:'yLeft',order:1},
+        {type:'line',label:'아테나 응모',data:rows.map(r=>r.atena),borderColor:'#BA7517',backgroundColor:'transparent',pointRadius:4,tension:0.3,yAxisID:'yLeft',order:1},
+        {type:'line',label:'합격',data:rows.map(r=>r.hired),borderColor:'#E24B4A',backgroundColor:'transparent',pointRadius:4,tension:0.3,yAxisID:'yLeft',order:1},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:14}}},
+      scales:{
+        yLeft:{type:'linear',position:'left',beginAtZero:true,ticks:{callback:v=>v+'명',font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'}},
+        yRight:{type:'linear',position:'right',beginAtZero:true,ticks:{callback:v=>'¥'+v.toLocaleString(),font:{size:11}},grid:{drawOnChartArea:false}}
+      }
+    }
+  });
+}
+
+document.getElementById('search-kyujinbox').addEventListener('input',()=>renderTable('kyujinbox'));
+document.getElementById('filterStatus-kyujinbox').addEventListener('change',()=>renderTable('kyujinbox'));
+document.getElementById('search-indeed').addEventListener('input',()=>renderTable('indeed'));
+document.getElementById('filterStatus-indeed').addEventListener('change',()=>renderTable('indeed'));
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===document.getElementById('modal'))closeModal();});
+document.getElementById('importModal').addEventListener('click',e=>{if(e.target===document.getElementById('importModal'))closeImport();});
+document.getElementById('detailModal').addEventListener('click',e=>{if(e.target===document.getElementById('detailModal'))closeDetail();});
+
+loadData();
+renderStats('kyujinbox');renderTable('kyujinbox');
+renderStats('indeed');renderTable('indeed');
+const initYears=getYears();
+document.getElementById('reportYear').innerHTML=initYears.map(y=>`<option value="${y}">${y}년</option>`).join('');
+</script>
+</body>
+</html>
